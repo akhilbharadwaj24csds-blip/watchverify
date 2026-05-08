@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DialTruth — Watch Authenticity Verification</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --gold: #C9A84C;
+      --gold-dim: #8a6f2e;
+      --cream: #F5F0E8;
+      --ink: #0E0D0B;
+      --ink-2: #1a1917;
+      --ink-3: #2a2824;
+      --muted: #6b6860;
+      --danger: #c0392b;
+      --success: #1a7a4a;
+      --warn: #8a5c0e;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Mono', monospace;
+      background: var(--ink);
+      color: var(--cream);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* grain overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.6;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2rem 3rem;
+      border-bottom: 1px solid rgba(201,168,76,0.15);
+    }
+
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.6rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+    }
+
+    .logo span { color: var(--cream); font-weight: 300; }
+
+    .tagline {
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 5rem 2rem 4rem;
+      animation: fadeUp 0.8s ease both;
+    }
+
+    .hero-eyebrow {
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      color: var(--gold-dim);
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      font-weight: 300;
+      line-height: 1.1;
+      color: var(--cream);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+
+    .hero p {
+      font-size: 0.8rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      max-width: 480px;
+      margin: 0 auto;
+      line-height: 1.8;
+    }
+
+    /* ── MAIN CARD ── */
+    .main-card {
+      position: relative; z-index: 1;
+      max-width: 680px;
+      margin: 0 auto 6rem;
+      padding: 0 1.5rem;
+      animation: fadeUp 0.8s 0.15s ease both;
+    }
+
+    /* ── STEPS ── */
+    .steps {
+      display: flex;
+      gap: 0;
+      margin-bottom: 2.5rem;
+      border: 1px solid rgba(201,168,76,0.2);
+    }
+
+    .step {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+      border-right: 1px solid rgba(201,168,76,0.2);
+      transition: color 0.3s, background 0.3s;
+      position: relative;
+    }
+    .step:last-child { border-right: none; }
+    .step.active {
+      color: var(--gold);
+      background: rgba(201,168,76,0.06);
+    }
+    .step.done { color: var(--success); }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 1px dashed rgba(201,168,76,0.35);
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: rgba(255,255,255,0.02);
+      margin-bottom: 1.5rem;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color: var(--gold); background: rgba(201,168,76,0.04); }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      display: block;
+      color: var(--gold-dim);
+    }
+
+    .upload-zone h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.3rem;
+      font-weight: 400;
+      margin-bottom: 0.5rem;
+      color: var(--cream);
+    }
+
+    .upload-zone p {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    /* ── PREVIEW ── */
+    .preview-wrap {
+      display: none;
+      position: relative;
+      margin-bottom: 1.5rem;
+      border: 1px solid rgba(201,168,76,0.25);
+    }
+    .preview-wrap img {
+      width: 100%; max-height: 320px;
+      object-fit: cover; display: block;
+    }
+    .preview-remove {
+      position: absolute; top: 10px; right: 10px;
+      background: var(--ink-2); border: 1px solid rgba(201,168,76,0.3);
+      color: var(--muted); font-size: 0.7rem;
+      padding: 4px 10px; cursor: pointer; letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .preview-remove:hover { color: var(--cream); border-color: var(--gold); }
+
+    /* ── BUTTON ── */
+    .btn {
+      width: 100%;
+      padding: 1rem;
+      background: transparent;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .btn:hover:not(:disabled) { background: var(--gold); color: var(--ink); }
+    .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* ── CHAT / Q&A ── */
+    #qa-section { display: none; margin-top: 2rem; }
+
+    .section-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(201,168,76,0.2);
+    }
+
+    .qa-thread { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 1.5rem; }
+
+    .bubble {
+      max-width: 88%;
+      padding: 0.9rem 1.1rem;
+      font-size: 0.78rem;
+      line-height: 1.7;
+      letter-spacing: 0.02em;
+      animation: fadeUp 0.35s ease both;
+    }
+
+    .bubble.ai {
+      background: var(--ink-2);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-left: 2px solid var(--gold);
+      align-self: flex-start;
+      color: var(--cream);
+    }
+
+    .bubble.user {
+      background: rgba(201,168,76,0.08);
+      border: 1px solid rgba(201,168,76,0.25);
+      align-self: flex-end;
+      color: var(--cream);
+    }
+
+    .bubble .sender {
+      font-size: 0.58rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      margin-bottom: 0.4rem;
+    }
+
+    /* multiple choice options */
+    .options-grid {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin-top: 0.75rem;
+    }
+    .opt-btn {
+      padding: 6px 14px;
+      background: transparent;
+      border: 1px solid rgba(201,168,76,0.3);
+      color: var(--cream);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .opt-btn:hover { border-color: var(--gold); background: rgba(201,168,76,0.08); }
+
+    /* text answer input */
+    .answer-row {
+      display: flex; gap: 8px;
+    }
+    .answer-input {
+      flex: 1;
+      background: var(--ink-2);
+      border: 1px solid rgba(201,168,76,0.25);
+      color: var(--cream);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      padding: 0.7rem 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      letter-spacing: 0.03em;
+    }
+    .answer-input:focus { border-color: var(--gold); }
+    .answer-input::placeholder { color: var(--muted); }
+
+    .send-btn {
+      padding: 0.7rem 1.2rem;
+      background: transparent;
+      border: 1px solid rgba(201,168,76,0.4);
+      color: var(--gold);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: background 0.2s, color 0.2s;
+    }
+    .send-btn:hover { background: var(--gold); color: var(--ink); }
+
+    /* ── VERDICT ── */
+    #verdict-section { display: none; margin-top: 2rem; }
+
+    .verdict-card {
+      border: 1px solid rgba(201,168,76,0.3);
+      padding: 2rem;
+      background: var(--ink-2);
+    }
+
+    .verdict-header {
+      display: flex; align-items: flex-start; gap: 1.5rem;
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid rgba(201,168,76,0.15);
+    }
+
+    .verdict-score {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 4rem;
+      font-weight: 300;
+      line-height: 1;
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .verdict-meta { flex: 1; }
+    .verdict-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 0.4rem;
+    }
+    .verdict-label.authentic { color: var(--success); }
+    .verdict-label.inconclusive { color: var(--warn); }
+    .verdict-label.counterfeit { color: var(--danger); }
+
+    .verdict-brand {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.4rem;
+      font-weight: 400;
+      color: var(--cream);
+      margin-bottom: 0.25rem;
+    }
+
+    .verdict-summary {
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    .score-bar {
+      height: 2px;
+      background: rgba(255,255,255,0.08);
+      margin: 1rem 0;
+      position: relative;
+      overflow: hidden;
+    }
+    .score-fill {
+      position: absolute; left: 0; top: 0; bottom: 0;
+      transition: width 1s ease;
+    }
+    .score-fill.authentic { background: var(--success); }
+    .score-fill.inconclusive { background: var(--warn); }
+    .score-fill.counterfeit { background: var(--danger); }
+
+    .verdict-sections { display: flex; flex-direction: column; gap: 1.25rem; }
+
+    .verdict-group h4 {
+      font-size: 0.58rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-dim);
+      margin-bottom: 0.6rem;
+    }
+
+    .verdict-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .verdict-list li {
+      font-size: 0.75rem;
+      color: var(--muted);
+      line-height: 1.6;
+      display: flex; gap: 8px; align-items: flex-start;
+    }
+    .verdict-list li::before { flex-shrink: 0; margin-top: 3px; font-size: 0.6rem; }
+    .verdict-list.positive li { color: #5dbf8a; }
+    .verdict-list.positive li::before { content: '✦'; color: var(--success); }
+    .verdict-list.negative li { color: #e07070; }
+    .verdict-list.negative li::before { content: '✖'; color: var(--danger); }
+    .verdict-list.checks li::before { content: '→'; color: var(--gold-dim); }
+
+    .disclaimer {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(201,168,76,0.1);
+      font-size: 0.65rem;
+      color: var(--muted);
+      line-height: 1.7;
+      letter-spacing: 0.02em;
+    }
+
+    .restart-btn {
+      margin-top: 1.5rem;
+      width: 100%;
+      padding: 0.8rem;
+      background: transparent;
+      border: 1px solid rgba(201,168,76,0.25);
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .restart-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+    /* ── LOADING ── */
+    .loader {
+      display: none;
+      align-items: center; gap: 12px;
+      padding: 1rem;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      animation: fadeUp 0.3s ease both;
+    }
+    .loader.show { display: flex; }
+    .loader-dots span {
+      display: inline-block;
+      width: 4px; height: 4px;
+      background: var(--gold-dim);
+      border-radius: 50%;
+      margin-right: 3px;
+      animation: blink 1.2s ease infinite;
+    }
+    .loader-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .loader-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    /* ── FOOTER ── */
+    footer {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 2rem;
+      border-top: 1px solid rgba(201,168,76,0.1);
+      font-size: 0.62rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.2; }
+      40% { opacity: 1; }
+    }
+
+    @media (max-width: 600px) {
+      header { padding: 1.25rem 1.25rem; }
+      .hero { padding: 3rem 1.25rem 2.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Dial<span>Truth</span></div>
+    <div class="tagline">Watch Authenticity Verification</div>
+  </div>
+</header>
+
+<section class="hero">
+  <p class="hero-eyebrow">AI-Powered Analysis</p>
+  <h1>Is your watch<br><em>genuine?</em></h1>
+  <p>Upload a photo, answer a few questions, and receive a detailed authenticity report — powered by expert AI analysis.</p>
+</section>
+
+<main class="main-card">
+
+  <div class="steps">
+    <div class="step active" id="step-1">01 — Photo</div>
+    <div class="step" id="step-2">02 — Questions</div>
+    <div class="step" id="step-3">03 — Report</div>
+  </div>
+
+  <!-- PHOTO UPLOAD -->
+  <div id="upload-section">
+    <div class="upload-zone" id="upload-zone"
+         onclick="document.getElementById('file-input').click()"
+         ondragover="event.preventDefault(); this.classList.add('drag')"
+         ondragleave="this.classList.remove('drag')"
+         ondrop="handleDrop(event)">
+      <span class="upload-icon">◎</span>
+      <h3>Upload watch photo</h3>
+      <p>Drag & drop or click &nbsp;·&nbsp; JPG, PNG, WEBP</p>
+      <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleFile(this.files[0])">
+    </div>
+
+    <div class="preview-wrap" id="preview-wrap">
+      <img id="preview-img" alt="Watch preview">
+      <button class="preview-remove" onclick="clearImage()">✕ Remove</button>
+    </div>
+
+    <button class="btn" id="analyze-btn" disabled onclick="startAnalysis()">
+      <span>◈</span> Analyze &amp; Begin Verification
+    </button>
+  </div>
+
+  <!-- Q&A SECTION -->
+  <div id="qa-section">
+    <div class="section-label">Verification questions</div>
+    <div class="qa-thread" id="qa-thread"></div>
+
+    <div class="loader" id="loader">
+      <div class="loader-dots"><span></span><span></span><span></span></div>
+      <span id="loader-text">Analyzing...</span>
+    </div>
+
+    <div id="input-area">
+      <div class="answer-row">
+        <input class="answer-input" id="answer-input" type="text" placeholder="Type your answer..." onkeydown="if(event.key==='Enter') sendAnswer()" />
+        <button class="send-btn" onclick="sendAnswer()">Send →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VERDICT -->
+  <div id="verdict-section"></div>
+
+</main>
+
+<footer>
+  DialTruth &nbsp;·&nbsp; For informational purposes only &nbsp;·&nbsp; Not a substitute for professional appraisal
+</footer>
+
+<script>
+  let imageBase64 = null;
+  let imageMediaType = null;
+  let conversationHistory = [];
+  let questionCount = 0;
+  const MAX_QUESTIONS = 6;
+
+  // ── FILE HANDLING ──
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('upload-zone').classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) handleFile(file);
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const dataUrl = ev.target.result;
+      imageBase64 = dataUrl.split(',')[1];
+      imageMediaType = file.type || 'image/jpeg';
+      document.getElementById('preview-img').src = dataUrl;
+      document.getElementById('preview-wrap').style.display = 'block';
+      document.getElementById('upload-zone').style.display = 'none';
+      document.getElementById('analyze-btn').disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearImage() {
+    imageBase64 = null;
+    document.getElementById('preview-wrap').style.display = 'none';
+    document.getElementById('upload-zone').style.display = 'block';
+    document.getElementById('analyze-btn').disabled = true;
+    document.getElementById('file-input').value = '';
+  }
+
+  // ── STEPS ──
+  function setStep(n) {
+    for (let i = 1; i <= 3; i++) {
+      const el = document.getElementById('step-' + i);
+      el.classList.remove('active', 'done');
+      if (i < n) el.classList.add('done');
+      else if (i === n) el.classList.add('active');
+    }
+  }
+
+  // ── LOADER ──
+  function showLoader(text) {
+    const l = document.getElementById('loader');
+    document.getElementById('loader-text').textContent = text || 'Thinking...';
+    l.classList.add('show');
+    document.getElementById('input-area').style.display = 'none';
+  }
+  function hideLoader() {
+    document.getElementById('loader').classList.remove('show');
+    document.getElementById('input-area').style.display = 'block';
+  }
+
+  // ── ADD BUBBLE ──
+  function addBubble(role, html, options) {
+    const thread = document.getElementById('qa-thread');
+    const div = document.createElement('div');
+    div.className = 'bubble ' + (role === 'ai' ? 'ai' : 'user');
+    div.innerHTML = `<div class="sender">${role === 'ai' ? 'DialTruth AI' : 'You'}</div>${html}`;
+    if (options && options.length) {
+      const grid = document.createElement('div');
+      grid.className = 'options-grid';
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'opt-btn';
+        btn.textContent = opt;
+        btn.onclick = () => { submitAnswer(opt); clearOptions(); };
+        grid.appendChild(btn);
+      });
+      div.appendChild(grid);
+    }
+    thread.appendChild(div);
+    div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return div;
+  }
+
+  function clearOptions() {
+    document.querySelectorAll('.opt-btn').forEach(b => b.remove());
+    document.querySelectorAll('.options-grid').forEach(g => g.remove());
+  }
+
+  // ── START ANALYSIS ──
+  async function startAnalysis() {
+    document.getElementById('upload-section').style.display = 'none';
+    document.getElementById('qa-section').style.display = 'block';
+    setStep(2);
+
+    showLoader('Examining your watch photo...');
+
+    const systemPrompt = `You are DialTruth, an expert luxury watch authenticator. Your job is to verify whether a watch is genuine by:
+1. First analyzing the uploaded photo carefully
+2. Then asking targeted follow-up questions (one at a time) to gather more evidence
+3. After ${MAX_QUESTIONS} questions max (or when confident), delivering a final verdict
+
+RESPONSE FORMAT — always reply with valid JSON only, no markdown:
+
+During questioning:
+{
+  "type": "question",
+  "question": "Your question here",
+  "options": ["Option A", "Option B", "Option C"] // optional array of choices, omit for open-ended
+}
+
+When ready to give verdict:
+{
+  "type": "verdict",
+  "brand": "Detected brand",
+  "model": "Detected model",
+  "score": 82,
+  "label": "Likely Authentic",
+  "summary": "Overall 2-3 sentence assessment based on photo and answers",
+  "positives": ["indicator 1", "indicator 2"],
+  "red_flags": ["flag 1"],
+  "checks": ["physical check to do in person 1", "check 2"]
+}
+
+Label must be one of: "Likely Authentic", "Inconclusive", "Likely Counterfeit"
+Score: 0-100 (80+ authentic, 40-79 inconclusive, below 40 counterfeit)
+
+Start by analyzing the photo and asking your FIRST question. Focus on things you cannot determine from the photo alone.`;
+
+    conversationHistory = [];
+    const userContent = [
+      { type: 'image', source: { type: 'base64', media_type: imageMediaType, data: imageBase64 } },
+      { type: 'text', text: 'Please analyze this watch photo and begin the verification process.' }
+    ];
+
+    conversationHistory.push({ role: 'user', content: userContent });
+
+    try {
+      const data = await callAPI(systemPrompt, conversationHistory);
+      const parsed = parseResponse(data);
+      hideLoader();
+      if (parsed.type === 'question') {
+        handleQuestion(parsed);
+      } else {
+        renderVerdict(parsed);
+      }
+    } catch (e) {
+      hideLoader();
+      addBubble('ai', '<p>Unable to connect. Please check your API setup and try again.</p>');
+    }
+  }
+
+  // ── HANDLE QUESTION ──
+  function handleQuestion(parsed) {
+    questionCount++;
+    addBubble('ai', `<p>${parsed.question}</p>`, parsed.options || []);
+    const input = document.getElementById('answer-input');
+    input.value = '';
+    input.focus();
+  }
+
+  // ── SEND ANSWER ──
+  function sendAnswer() {
+    const val = document.getElementById('answer-input').value.trim();
+    if (!val) return;
+    submitAnswer(val);
+  }
+
+  async function submitAnswer(answer) {
+    clearOptions();
+    addBubble('user', `<p>${answer}</p>`);
+    document.getElementById('answer-input').value = '';
+
+    conversationHistory.push({ role: 'user', content: answer });
+    showLoader('Analyzing your answer...');
+
+    const systemPrompt = `You are DialTruth, an expert watch authenticator. Continue the verification. You have asked ${questionCount} questions so far (maximum ${MAX_QUESTIONS}). ${questionCount >= MAX_QUESTIONS ? 'You MUST now give a final verdict — do not ask more questions.' : 'Ask another targeted question OR give the verdict if you have enough information.'}
+
+Reply with JSON only — either {"type":"question","question":"...","options":[...optional]} or the full verdict object {"type":"verdict","brand":"...","model":"...","score":0-100,"label":"...","summary":"...","positives":[...],"red_flags":[...],"checks":[...]}`;
+
+    try {
+      const data = await callAPI(systemPrompt, conversationHistory);
+      const parsed = parseResponse(data);
+      hideLoader();
+
+      conversationHistory.push({ role: 'assistant', content: JSON.stringify(parsed) });
+
+      if (parsed.type === 'question' && questionCount < MAX_QUESTIONS) {
+        handleQuestion(parsed);
+      } else {
+        setStep(3);
+        renderVerdict(parsed.type === 'verdict' ? parsed : { ...parsed, type: 'verdict' });
+      }
+    } catch (e) {
+      hideLoader();
+      addBubble('ai', '<p>Something went wrong. Please try again.</p>');
+    }
+  }
+
+  // ── API CALL ──
+  async function callAPI(system, messages) {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ system, messages })
+    });
+    if (!response.ok) throw new Error('API error');
+    return response.json();
+  }
+
+  function parseResponse(data) {
+    const text = data.content.map(b => b.text || '').join('').replace(/```json|```/g, '').trim();
+    return JSON.parse(text);
+  }
+
+  // ── VERDICT ──
+  function renderVerdict(v) {
+    document.getElementById('input-area').style.display = 'none';
+    const scoreClass = v.score >= 75 ? 'authentic' : v.score >= 40 ? 'inconclusive' : 'counterfeit';
+
+    const positives = (v.positives || []).map(p => `<li>${p}</li>`).join('');
+    const flags = (v.red_flags || []).map(f => `<li>${f}</li>`).join('');
+    const checks = (v.checks || []).map(c => `<li>${c}</li>`).join('');
+
+    const flagsSection = flags ? `
+      <div class="verdict-group">
+        <h4>Red flags</h4>
+        <ul class="verdict-list negative">${flags}</ul>
+      </div>` : '';
+
+    const checksSection = checks ? `
+      <div class="verdict-group">
+        <h4>Recommended in-person checks</h4>
+        <ul class="verdict-list checks">${checks}</ul>
+      </div>` : '';
+
+    document.getElementById('verdict-section').style.display = 'block';
+    document.getElementById('verdict-section').innerHTML = `
+      <div class="section-label">Final report</div>
+      <div class="verdict-card">
+        <div class="verdict-header">
+          <div class="verdict-score">${v.score}</div>
+          <div class="verdict-meta">
+            <div class="verdict-label ${scoreClass}">${v.label || 'Analysis complete'}</div>
+            <div class="verdict-brand">${v.brand || 'Unknown'} ${v.model || ''}</div>
+            <p class="verdict-summary">${v.summary || ''}</p>
+          </div>
+        </div>
+        <div class="score-bar"><div class="score-fill ${scoreClass}" style="width:${v.score}%"></div></div>
+        <div class="verdict-sections">
+          ${positives ? `<div class="verdict-group"><h4>Positive indicators</h4><ul class="verdict-list positive">${positives}</ul></div>` : ''}
+          ${flagsSection}
+          ${checksSection}
+        </div>
+        <p class="disclaimer">⚠ This analysis is AI-generated and for informational purposes only. For high-value purchases, always consult a certified watchmaker or official brand service centre.</p>
+      </div>
+      <button class="restart-btn" onclick="location.reload()">↺ &nbsp; Verify another watch</button>
+    `;
+
+    document.getElementById('verdict-section').scrollIntoView({ behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
