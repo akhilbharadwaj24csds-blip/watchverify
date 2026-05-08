@@ -13,63 +13,61 @@ export default async function handler(req, res) {
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+    const apiKey = process.env.GROQ_API_KEY;
 
-    // Build Gemini contents array from conversation history
-    const contents = [];
+    // Build Groq messages array from conversation history
+    const groqMessages = [{ role: 'system', content: system }];
 
     for (const msg of messages) {
       if (msg.role === 'user') {
-        // Handle both string and array content (image + text)
         if (Array.isArray(msg.content)) {
+          // Handle image + text content
           const parts = [];
           for (const item of msg.content) {
             if (item.type === 'text') {
-              parts.push({ text: item.text });
+              parts.push({ type: 'text', text: item.text });
             } else if (item.type === 'image') {
               parts.push({
-                inlineData: {
-                  mimeType: item.source.media_type,
-                  data: item.source.data,
+                type: 'image_url',
+                image_url: {
+                  url: `data:${item.source.media_type};base64,${item.source.data}`
                 }
               });
             }
           }
-          contents.push({ role: 'user', parts });
+          groqMessages.push({ role: 'user', content: parts });
         } else {
-          contents.push({ role: 'user', parts: [{ text: msg.content }] });
+          groqMessages.push({ role: 'user', content: msg.content });
         }
       } else if (msg.role === 'assistant') {
-        contents.push({ role: 'model', parts: [{ text: msg.content }] });
+        groqMessages.push({ role: 'assistant', content: msg.content });
       }
     }
 
-    const body = {
-      system_instruction: { parts: [{ text: system }] },
-      contents,
-      generationConfig: {
-        maxOutputTokens: 1000,
-        temperature: 0.3,
-      }
-    };
-
-    const response = await fetch(url, {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        messages: groqMessages,
+        max_tokens: 1000,
+        temperature: 0.3,
+      }),
     });
 
     if (!response.ok) {
       const err = await response.text();
-      console.error('Gemini error:', err);
-      return res.status(500).json({ error: 'Gemini API error' });
+      console.error('Groq error:', err);
+      return res.status(500).json({ error: 'Groq API error' });
     }
 
     const data = await response.json();
+    const text = data.choices?.[0]?.message?.content || '';
 
-    // Normalize response to match the format the frontend expects
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    // Normalize to same format frontend expects
     return res.status(200).json({
       content: [{ type: 'text', text }]
     });
