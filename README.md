@@ -1,64 +1,81 @@
-# DialTruth — Watch Authenticity Verifier
+export default async function handler(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
 
-AI-powered watch authentication: photo upload + adaptive questioning + full report.
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-## Files
+  const { system, messages } = req.body;
 
-```
-watchverify/
-├── index.html        ← the entire frontend
-├── api/
-│   └── analyze.js    ← serverless API proxy (keeps your key secret)
-└── vercel.json       ← Vercel deployment config
-```
+  if (!system || !messages) {
+    return res.status(400).json({ error: 'Missing system or messages' });
+  }
 
-## Deploy to Vercel (free, ~5 minutes)
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
 
-### Step 1 — Get your Anthropic API key
-1. Go to https://console.anthropic.com
-2. Sign up / log in
-3. Click **API Keys** → **Create Key**
-4. Copy the key (starts with `sk-ant-...`)
+    // Build Gemini contents array from conversation history
+    const contents = [];
 
-### Step 2 — Put the code on GitHub
-1. Go to https://github.com → **New repository** → name it `watchverify`
-2. Upload all 3 files maintaining the folder structure:
-   - `index.html` (root)
-   - `api/analyze.js`
-   - `vercel.json` (root)
-3. Commit
+    for (const msg of messages) {
+      if (msg.role === 'user') {
+        // Handle both string and array content (image + text)
+        if (Array.isArray(msg.content)) {
+          const parts = [];
+          for (const item of msg.content) {
+            if (item.type === 'text') {
+              parts.push({ text: item.text });
+            } else if (item.type === 'image') {
+              parts.push({
+                inlineData: {
+                  mimeType: item.source.media_type,
+                  data: item.source.data,
+                }
+              });
+            }
+          }
+          contents.push({ role: 'user', parts });
+        } else {
+          contents.push({ role: 'user', parts: [{ text: msg.content }] });
+        }
+      } else if (msg.role === 'assistant') {
+        contents.push({ role: 'model', parts: [{ text: msg.content }] });
+      }
+    }
 
-### Step 3 — Deploy on Vercel
-1. Go to https://vercel.com → **Sign up with GitHub** (free)
-2. Click **Add New Project** → Import your `watchverify` repo
-3. Click **Deploy** (Vercel auto-detects the config)
+    const body = {
+      system_instruction: { parts: [{ text: system }] },
+      contents,
+      generationConfig: {
+        maxOutputTokens: 1000,
+        temperature: 0.3,
+      }
+    };
 
-### Step 4 — Add your API key (critical!)
-1. In your Vercel project → **Settings** → **Environment Variables**
-2. Add:
-   - **Name:** `ANTHROPIC_API_KEY`
-   - **Value:** your key from Step 1
-3. Click **Save**
-4. Go to **Deployments** → **Redeploy** (so the key takes effect)
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
 
-### Done!
-Vercel gives you a free URL like `https://watchverify-xyz.vercel.app` — share it with friends.
+    if (!response.ok) {
+      const err = await response.text();
+      console.error('Gemini error:', err);
+      return res.status(500).json({ error: 'Gemini API error' });
+    }
 
-## How it works
+    const data = await response.json();
 
-1. User uploads a watch photo
-2. AI analyzes the image and asks up to 6 targeted follow-up questions
-3. Questions adapt based on what the AI sees and previous answers
-4. Final report includes: authenticity score, brand/model, positive indicators, red flags, and in-person checks to do
+    // Normalize response to match the format the frontend expects
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    return res.status(200).json({
+      content: [{ type: 'text', text }]
+    });
 
-## Cost
-
-- Vercel hosting: **free**
-- Anthropic API: ~$0.01–0.03 per verification (very cheap)
-- You can set spend limits at console.anthropic.com
-
-## Customization tips
-
-- Change `MAX_QUESTIONS` in index.html (line ~200) to ask more/fewer questions
-- Edit the hero text in index.html to rebrand it
-- The color palette uses CSS variables at the top of the `<style>` block — easy to retheme
+  } catch (err) {
+    console.error('Handler error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
